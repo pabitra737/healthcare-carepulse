@@ -12,12 +12,15 @@ import {
   messaging,
 } from "../appwrite.config";
 import { formatDateTime, parseStringify } from "../utils";
+import { getPatient } from "./patient.actions";
 
 //  CREATE APPOINTMENT
 export const createAppointment = async (
   appointment: CreateAppointmentParams
 ) => {
   try {
+    console.log("Appointment object:", appointment);
+
     const newAppointment = await databases.createDocument(
       DATABASE_ID!,
       APPOINTMENT_COLLECTION_ID!,
@@ -26,7 +29,8 @@ export const createAppointment = async (
     );
 
     revalidatePath("/admin");
-    return parseStringify(newAppointment);
+    return JSON.parse(JSON.stringify(newAppointment));
+    //return parseStringify(newAppointment);
   } catch (error) {
     console.error("An error occurred while creating a new appointment:", error);
   }
@@ -39,6 +43,33 @@ export const getRecentAppointmentList = async () => {
       DATABASE_ID!,
       APPOINTMENT_COLLECTION_ID!,
       [Query.orderDesc("$createdAt")]
+    );
+
+    // Populate patient data
+    const populatedDocuments = await Promise.all(
+      appointments.documents.map(async (appointment: any) => {
+        try {
+          console.log("appointment.userId:", appointment.userId); // 👈 add this
+          console.log("appointment.patientId:", appointment.patientId); // 👈 add this
+
+          const patient = await getPatient(appointment.userId);
+          console.log("patient result:", patient);
+
+          return {
+            ...appointment,
+            patient, // now patient is full object
+          };
+        } catch (error) {
+          console.error(
+            `Failed to fetch patient data for appointment ${appointment.$id}:`,
+            error
+          );
+          return {
+            ...appointment,
+            patient: null,
+          };
+        }
+      })
     );
 
     // const scheduledAppointments = (
@@ -61,13 +92,14 @@ export const getRecentAppointmentList = async () => {
     //   documents: appointments.documents,
     // };
 
+    //Count stats
     const initialCounts = {
       scheduledCount: 0,
       pendingCount: 0,
       cancelledCount: 0,
     };
 
-    const counts = (appointments.documents as Appointment[]).reduce(
+    const counts = (appointments.documents as unknown as Appointment[]).reduce(
       (acc, appointment) => {
         switch (appointment.status) {
           case "scheduled":
@@ -88,10 +120,11 @@ export const getRecentAppointmentList = async () => {
     const data = {
       totalCount: appointments.total,
       ...counts,
-      documents: appointments.documents,
+      documents: populatedDocuments,
     };
 
-    return parseStringify(data);
+    console.log("Final document patient:", populatedDocuments[0]?.patient);
+    return JSON.parse(JSON.stringify(data));
   } catch (error) {
     console.error(
       "An error occurred while retrieving the recent appointments:",
@@ -125,6 +158,10 @@ export const updateAppointment = async ({
   type,
 }: UpdateAppointmentParams) => {
   try {
+    if (!appointmentId) {
+      throw new Error("appointmentId is required for updateAppointment");
+    }
+
     // Update appointment to scheduled -> https://appwrite.io/docs/references/cloud/server-nodejs/databases#updateDocument
     const updatedAppointment = await databases.updateDocument(
       DATABASE_ID!,
@@ -135,6 +172,7 @@ export const updateAppointment = async ({
 
     if (!updatedAppointment) throw Error;
 
+    //todo sms notification
     const smsMessage = `Greetings from CarePulse. ${type === "schedule" ? `Your appointment is confirmed for ${formatDateTime(appointment.schedule!, timeZone).dateTime} with Dr. ${appointment.primaryPhysician}` : `We regret to inform that your appointment for ${formatDateTime(appointment.schedule!, timeZone).dateTime} is cancelled. Reason:  ${appointment.cancellationReason}`}.`;
     await sendSMSNotification(userId, smsMessage);
 
@@ -145,7 +183,7 @@ export const updateAppointment = async ({
   }
 };
 
-// GET APPOINTMENT
+// GET single APPOINTMENT
 export const getAppointment = async (appointmentId: string) => {
   try {
     const appointment = await databases.getDocument(

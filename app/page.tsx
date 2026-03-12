@@ -4,8 +4,12 @@ import Link from "next/link";
 import { PatientForm } from "@/components/forms/PatientForm";
 import { PasskeyModal } from "@/components/PasskeyModal";
 
-const Home = ({ searchParams }: SearchParamProps) => {
-  const isAdmin = searchParams?.admin === "true";
+const Home = async ({ searchParams }: SearchParamProps) => {
+  const params = await searchParams;
+  const isAdmin = params?.admin === "true";
+
+  console.log("isAdmin:", isAdmin);
+  console.log("params:", params);
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -25,7 +29,7 @@ const Home = ({ searchParams }: SearchParamProps) => {
 
           <div className="text-14-regular mt-20 flex justify-between">
             <p className="justify-items-end text-dark-600 xl:text-left">
-              © 2024 CarePluse
+              © 2026 CarePluse
             </p>
             <Link href="/?admin=true" className="text-green-500">
               Admin

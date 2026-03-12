@@ -4,11 +4,15 @@ import { redirect } from "next/navigation";
 import RegisterForm from "@/components/forms/RegisterForm";
 import { getPatient, getUser } from "@/lib/actions/patient.actions";
 
+import * as Sentry from "@sentry/nextjs";
+
 const Register = async ({ params: { userId } }: SearchParamProps) => {
   const user = await getUser(userId);
   const patient = await getPatient(userId);
 
   if (patient) redirect(`/patients/${userId}/new-appointment`);
+
+  Sentry.captureMessage(`User ${userId} viewed register page`);
 
   return (
     <div className="flex h-screen max-h-screen">
@@ -24,7 +28,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
 
           <RegisterForm user={user} />
 
-          <p className="copyright py-12">© 2024 CarePluse</p>
+          <p className="copyright py-12">© 2026 CarePluse</p>
         </div>
       </section>
 

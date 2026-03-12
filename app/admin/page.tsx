@@ -8,6 +8,13 @@ import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
 
 const AdminPage = async () => {
   const appointments = await getRecentAppointmentList();
+  const safeAppointments = appointments ?? {
+    scheduledCount: 0,
+    pendingCount: 0,
+    completedCount: 0,
+    cancelledCount: 0,
+    documents: [],
+  };
 
   return (
     <div className="mx-auto flex max-w-7xl flex-col space-y-14">
@@ -21,6 +28,24 @@ const AdminPage = async () => {
             className="h-8 w-fit"
           />
         </Link>
+
+        <div className="flex items-center gap-4">
+          {" "}
+          {/* wrap in div */}
+          {/* Manage Doctors button */}
+          <Link
+            href="/admin/doctors"
+            className="flex items-center gap-2 rounded-md bg-green-500 px-4 py-2 text-sm font-medium text-white hover:bg-green-600"
+          >
+            <Image
+              src="/assets/icons/appointments.svg"
+              width={20}
+              height={20}
+              alt="doctors"
+            />
+            Manage Doctors
+          </Link>
+        </div>
 
         <p className="text-16-semibold">Admin Dashboard</p>
       </header>
@@ -36,25 +61,25 @@ const AdminPage = async () => {
         <section className="admin-stat">
           <StatCard
             type="appointments"
-            count={appointments.scheduledCount}
+            count={safeAppointments.scheduledCount}
             label="Scheduled appointments"
             icon={"/assets/icons/appointments.svg"}
           />
           <StatCard
             type="pending"
-            count={appointments.pendingCount}
+            count={safeAppointments.pendingCount}
             label="Pending appointments"
             icon={"/assets/icons/pending.svg"}
           />
           <StatCard
             type="cancelled"
-            count={appointments.cancelledCount}
+            count={safeAppointments.cancelledCount}
             label="Cancelled appointments"
             icon={"/assets/icons/cancelled.svg"}
           />
         </section>
 
-        <DataTable columns={columns} data={appointments.documents} />
+        <DataTable columns={columns} data={safeAppointments.documents} />
       </main>
     </div>
   );

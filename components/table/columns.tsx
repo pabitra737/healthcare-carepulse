@@ -2,6 +2,7 @@
 
 import { ColumnDef } from "@tanstack/react-table";
 import Image from "next/image";
+import Link from "next/link";
 
 import { Doctors } from "@/constants";
 import { formatDateTime } from "@/lib/utils";
@@ -22,7 +23,11 @@ export const columns: ColumnDef<Appointment>[] = [
     header: "Patient",
     cell: ({ row }) => {
       const appointment = row.original;
-      return <p className="text-14-medium ">{appointment.patient.name}</p>;
+      return (
+        <p className="text-14-medium ">
+          {appointment.patient?.name || "Unknown Patient"}
+        </p>
+      );
     },
   },
   {
@@ -55,34 +60,57 @@ export const columns: ColumnDef<Appointment>[] = [
     cell: ({ row }) => {
       const appointment = row.original;
 
-      const doctor = Doctors.find(
-        (doctor) => doctor.name === appointment.primaryPhysician
-      );
-
       return (
         <div className="flex items-center gap-3">
-          <Image
-            src={doctor?.image!}
-            alt="doctor"
-            width={100}
-            height={100}
-            className="size-8"
-          />
-          <p className="whitespace-nowrap">Dr. {doctor?.name}</p>
+          {/* fallback - no image */}
+          <div className="size-8 rounded-full bg-dark-500 flex items-center justify-center">
+            <span className="text-xs text-white">
+              {appointment.primaryPhysician?.charAt(0)}
+            </span>
+          </div>
+          <p className="whitespace-nowrap">
+            Dr. {appointment.primaryPhysician}
+          </p>
         </div>
       );
     },
   },
+
+  // Video Call column
+  {
+    id: "videoCall",
+    header: "Video Call",
+    cell: ({ row }) => {
+      const appointment = row.original;
+      const userId = appointment.patient?.$id || appointment.userId;
+
+      // Only show for scheduled appointments
+      if (appointment.status !== "scheduled") return null;
+
+      return (
+        <Link
+          href={`/patients/${userId}/appointments/${appointment.$id}/call`}
+          className="rounded-md bg-green-500 px-3 py-1 text-sm font-medium text-white hover:bg-green-600"
+        >
+          Join Call
+        </Link>
+      );
+    },
+  },
+
   {
     id: "actions",
     header: () => <div className="pl-4">Actions</div>,
     cell: ({ row }) => {
       const appointment = row.original;
 
+      // Guard against missing patient data
+      //if (!appointment.patient) return null;
+
       return (
         <div className="flex gap-1">
           <AppointmentModal
-            patientId={appointment.patient.$id}
+            patientId={appointment.patient?.$id || appointment.userId}
             userId={appointment.userId}
             appointment={appointment}
             type="schedule"
@@ -90,7 +118,7 @@ export const columns: ColumnDef<Appointment>[] = [
             description="Please confirm the following details to schedule."
           />
           <AppointmentModal
-            patientId={appointment.patient.$id}
+            patientId={appointment.patient?.$id || appointment.userId}
             userId={appointment.userId}
             appointment={appointment}
             type="cancel"
