@@ -1,5 +1,10 @@
 import { z } from "zod";
 
+const startOfToday = () => {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+};
+
 export const UserFormValidation = z.object({
   name: z
     .string()
@@ -78,7 +83,9 @@ export const PatientFormValidation = z.object({
 
 export const CreateAppointmentSchema = z.object({
   primaryPhysician: z.string().min(2, "Select at least one doctor"),
-  schedule: z.coerce.date(),
+  schedule: z.coerce.date().refine((date) => date >= startOfToday(), {
+    message: "Appointment date cannot be in the past",
+  }),
   reason: z
     .string()
     .min(2, "Reason must be at least 2 characters")
@@ -89,7 +96,9 @@ export const CreateAppointmentSchema = z.object({
 
 export const ScheduleAppointmentSchema = z.object({
   primaryPhysician: z.string().min(2, "Select at least one doctor"),
-  schedule: z.coerce.date(),
+  schedule: z.coerce.date().refine((date) => date >= startOfToday(), {
+    message: "Appointment date cannot be in the past",
+  }),
   reason: z.string().optional(),
   note: z.string().optional(),
   cancellationReason: z.string().optional(),

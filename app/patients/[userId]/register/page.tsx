@@ -15,15 +15,15 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
   Sentry.captureMessage(`User ${userId} viewed register page`);
 
   return (
-    <div className="flex h-screen max-h-screen">
-      <section className="remove-scrollbar container">
-        <div className="sub-container max-w-[860px] flex-1 flex-col py-10">
+    <div className="flex min-h-[100dvh] flex-col md:flex-row">
+      <section className="remove-scrollbar container w-full">
+        <div className="sub-container max-w-[860px] flex-1 flex-col py-8 sm:py-10">
           <Image
             src="/assets/icons/logo-full.svg"
             height={1000}
             width={1000}
             alt="patient"
-            className="mb-12 h-10 w-fit"
+            className="mb-8 h-10 w-fit sm:mb-12"
           />
 
           <RegisterForm user={user} />

@@ -37,6 +37,7 @@ interface CustomProps {
   disabled?: boolean;
   dateFormat?: string;
   showTimeSelect?: boolean;
+  disablePastDates?: boolean;
   children?: React.ReactNode;
   renderSkeleton?: (field: any) => React.ReactNode;
   fieldType: FormFieldType;
@@ -106,6 +107,12 @@ const RenderInput = ({ field, props }: { field: any; props: CustomProps }) => {
         </FormControl>
       );
     case FormFieldType.DATE_PICKER:
+      const getStartOfDay = (date: Date) =>
+        new Date(date.getFullYear(), date.getMonth(), date.getDate());
+
+      const today = getStartOfDay(new Date());
+      const minSelectableDate = today;
+
       return (
         <div className="flex rounded-md border border-dark-500 bg-dark-400">
           <Image
@@ -122,6 +129,16 @@ const RenderInput = ({ field, props }: { field: any; props: CustomProps }) => {
               onChange={(date: Date) => field.onChange(date)}
               timeInputLabel="Time:"
               dateFormat={props.dateFormat ?? "MM/dd/yyyy"}
+              minDate={props.disablePastDates ? minSelectableDate : undefined}
+              dayClassName={(date) => {
+                if (!props.disablePastDates) return "";
+
+                const day = getStartOfDay(date);
+                if (day < today) return "calendar-day-past";
+                if (day.getTime() === today.getTime())
+                  return "calendar-day-today";
+                return "calendar-day-future";
+              }}
               wrapperClassName="date-picker"
             />
           </FormControl>

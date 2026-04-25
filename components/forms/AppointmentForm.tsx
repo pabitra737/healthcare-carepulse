@@ -444,6 +444,7 @@ export const AppointmentForm = ({
               name="schedule"
               label="Appointment date"
               showTimeSelect
+              disablePastDates
               dateFormat="MM/dd/yyyy - h:mm aa"
             />
 

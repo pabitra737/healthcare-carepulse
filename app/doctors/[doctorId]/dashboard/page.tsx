@@ -34,8 +34,8 @@ export default async function DoctorDashboard({
   );
 
   return (
-    <div className="mx-auto flex max-w-7xl flex-col p-6 gap-6">
-      <header className="flex items-center justify-between">
+    <div className="mx-auto flex max-w-7xl flex-col gap-6 p-4 sm:p-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Image
           src="/assets/icons/logo-full.svg"
           height={1000}
@@ -43,7 +43,7 @@ export default async function DoctorDashboard({
           alt="logo"
           className="h-10 w-fit"
         />
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <Image
             src={doctor.image}
             alt={doctor.name}
@@ -51,7 +51,7 @@ export default async function DoctorDashboard({
             height={40}
             className="rounded-full size-10 object-cover"
           />
-          <p className="text-white">Dr. {doctor.name}</p>
+          <p className="text-white text-sm sm:text-base">Dr. {doctor.name}</p>
           <form action="/api/doctors/logout" method="POST">
             <button
               type="submit"
@@ -64,7 +64,7 @@ export default async function DoctorDashboard({
       </header>
 
       {/* Stats */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[
           {
             label: "Scheduled",
@@ -89,7 +89,7 @@ export default async function DoctorDashboard({
       </div>
 
       {/* Appointments List */}
-      <div className="bg-dark-400 rounded-lg p-6">
+      <div className="bg-dark-400 rounded-lg p-4 sm:p-6">
         <h2 className="text-white text-xl font-semibold mb-4">
           My Appointments
         </h2>
@@ -101,7 +101,7 @@ export default async function DoctorDashboard({
             {appointments.map((apt) => (
               <div
                 key={apt.$id}
-                className="flex items-center justify-between bg-dark-300 p-4 rounded-lg"
+                className="flex flex-col gap-3 rounded-lg bg-dark-300 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <p className="text-white font-medium">
@@ -128,7 +128,7 @@ export default async function DoctorDashboard({
                   "patientId" in apt && (
                     <Link
                       href={`/patients/${apt.patientId}/appointments/${apt.$id}/call`}
-                      className="shad-primary-btn px-4 py-2 text-sm"
+                      className="shad-primary-btn inline-flex w-full justify-center px-4 py-2 text-sm sm:w-auto"
                     >
                       Join Call
                     </Link>
