@@ -14,6 +14,43 @@ import {
 import { formatDateTime, parseStringify } from "../utils";
 import { getPatient } from "./patient.actions";
 
+const normalizeRelationshipValue = (value: unknown): string => {
+  if (Array.isArray(value)) return normalizeRelationshipValue(value[0]);
+  if (value && typeof value === "object" && "$id" in value) {
+    return (value as { $id: string }).$id;
+  }
+  return value as string;
+};
+
+const buildCreateAppointmentPayload = (appointment: any) => ({
+  userId: normalizeRelationshipValue(appointment.userId),
+  patient: normalizeRelationshipValue(
+    appointment.patientId ?? appointment.patient
+  ),
+  primaryPhysician: normalizeRelationshipValue(appointment.primaryPhysician),
+  schedule:
+    appointment.schedule instanceof Date
+      ? appointment.schedule.toISOString()
+      : appointment.schedule,
+  reason: appointment.reason ?? "",
+  note: appointment.note ?? "",
+  status: appointment.status,
+  cancellationReason: appointment.cancellationReason ?? "",
+});
+
+const buildUpdateAppointmentPayload = (appointment: any) => ({
+  patient: normalizeRelationshipValue(
+    appointment.patient ?? appointment.patientId
+  ),
+  primaryPhysician: normalizeRelationshipValue(appointment.primaryPhysician),
+  schedule:
+    appointment.schedule instanceof Date
+      ? appointment.schedule.toISOString()
+      : appointment.schedule,
+  status: appointment.status,
+  cancellationReason: appointment.cancellationReason ?? "",
+});
+
 //  CREATE APPOINTMENT
 export const createAppointment = async (
   appointment: CreateAppointmentParams
@@ -21,16 +58,18 @@ export const createAppointment = async (
   try {
     console.log("Appointment object:", appointment);
 
+    const payload = buildCreateAppointmentPayload(appointment);
+    console.log("createAppointment payload:", payload);
+
     const newAppointment = await databases.createDocument(
       DATABASE_ID!,
       APPOINTMENT_COLLECTION_ID!,
       ID.unique(),
-      appointment
+      payload
     );
 
     revalidatePath("/admin");
     return JSON.parse(JSON.stringify(newAppointment));
-    //return parseStringify(newAppointment);
   } catch (error) {
     console.error("An error occurred while creating a new appointment:", error);
   }
@@ -49,15 +88,12 @@ export const getRecentAppointmentList = async () => {
     const populatedDocuments = await Promise.all(
       appointments.documents.map(async (appointment: any) => {
         try {
-          console.log("appointment.userId:", appointment.userId); // 👈 add this
-          console.log("appointment.patientId:", appointment.patientId); // 👈 add this
-
           const patient = await getPatient(appointment.userId);
-          console.log("patient result:", patient);
 
           return {
             ...appointment,
-            patient, // now patient is full object
+            // Normalize the patient relationship field so it's never an array
+            patient: patient ?? appointment.patient ?? null,
           };
         } catch (error) {
           console.error(
@@ -72,27 +108,7 @@ export const getRecentAppointmentList = async () => {
       })
     );
 
-    // const scheduledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "scheduled");
-
-    // const pendingAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "pending");
-
-    // const cancelledAppointments = (
-    //   appointments.documents as Appointment[]
-    // ).filter((appointment) => appointment.status === "cancelled");
-
-    // const data = {
-    //   totalCount: appointments.total,
-    //   scheduledCount: scheduledAppointments.length,
-    //   pendingCount: pendingAppointments.length,
-    //   cancelledCount: cancelledAppointments.length,
-    //   documents: appointments.documents,
-    // };
-
-    //Count stats
+    // Count stats
     const initialCounts = {
       scheduledCount: 0,
       pendingCount: 0,
@@ -123,7 +139,6 @@ export const getRecentAppointmentList = async () => {
       documents: populatedDocuments,
     };
 
-    console.log("Final document patient:", populatedDocuments[0]?.patient);
     return JSON.parse(JSON.stringify(data));
   } catch (error) {
     console.error(
@@ -136,7 +151,6 @@ export const getRecentAppointmentList = async () => {
 //  SEND SMS NOTIFICATION
 export const sendSMSNotification = async (userId: string, content: string) => {
   try {
-    // https://appwrite.io/docs/references/1.5.x/server-nodejs/messaging#createSms
     const message = await messaging.createSms(
       ID.unique(),
       content,
@@ -162,18 +176,30 @@ export const updateAppointment = async ({
       throw new Error("appointmentId is required for updateAppointment");
     }
 
-    // Update appointment to scheduled -> https://appwrite.io/docs/references/cloud/server-nodejs/databases#updateDocument
+    const payload = buildUpdateAppointmentPayload(appointment);
+
+    console.log("=== updateAppointment payload ===");
+    Object.entries(payload).forEach(([k, v]) => {
+      console.log(
+        `  ${k}: type=${typeof v}, isArray=${Array.isArray(v)}, value=${JSON.stringify(v)}`
+      );
+    });
+
     const updatedAppointment = await databases.updateDocument(
       DATABASE_ID!,
       APPOINTMENT_COLLECTION_ID!,
       appointmentId,
-      appointment
+      payload
     );
 
     if (!updatedAppointment) throw Error;
 
-    //todo sms notification
-    const smsMessage = `Greetings from CarePulse. ${type === "schedule" ? `Your appointment is confirmed for ${formatDateTime(appointment.schedule!, timeZone).dateTime} with Dr. ${appointment.primaryPhysician}` : `We regret to inform that your appointment for ${formatDateTime(appointment.schedule!, timeZone).dateTime} is cancelled. Reason:  ${appointment.cancellationReason}`}.`;
+    const smsMessage = `Greetings from CarePulse. ${
+      type === "schedule"
+        ? `Your appointment is confirmed for ${formatDateTime(appointment.schedule!, timeZone).dateTime} with Dr. ${appointment.primaryPhysician}`
+        : `We regret to inform that your appointment for ${formatDateTime(appointment.schedule!, timeZone).dateTime} is cancelled. Reason: ${appointment.cancellationReason}`
+    }.`;
+
     await sendSMSNotification(userId, smsMessage);
 
     revalidatePath("/admin");

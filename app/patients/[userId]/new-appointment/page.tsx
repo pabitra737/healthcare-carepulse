@@ -8,6 +8,22 @@ import * as Sentry from "@sentry/nextjs";
 const Appointment = async ({ params: { userId } }: SearchParamProps) => {
   const patient = await getPatient(userId);
 
+  if (!patient) {
+    return (
+      <div className="flex h-screen items-center justify-center px-6 text-center">
+        <div className="max-w-md space-y-4">
+          <h1 className="text-2xl font-bold text-white">
+            Patient record not found
+          </h1>
+          <p className="text-sm text-dark-600">
+            We could not load your patient profile, so the appointment form
+            cannot be submitted yet.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   Sentry.captureMessage(`User ${userId} viewed appointment page`);
 
   return (
@@ -23,7 +39,7 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
           />
 
           <AppointmentForm
-            patientId={patient?.$id}
+            patientId={patient.$id}
             userId={userId}
             type="create"
           />

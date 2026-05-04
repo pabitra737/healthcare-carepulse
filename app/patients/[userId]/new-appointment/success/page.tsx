@@ -113,6 +113,26 @@ const RequestSuccess = async ({ searchParams, params }: SearchParamProps) => {
 
   const appointment = await getAppointment(appointmentId);
 
+  if (!appointment) {
+    return (
+      <div className="flex h-screen items-center justify-center px-6 text-center">
+        <div className="max-w-md space-y-4">
+          <h1 className="text-2xl font-bold text-white">
+            Appointment not found
+          </h1>
+          <p className="text-sm text-dark-600">
+            We could not load the appointment details for this request.
+          </p>
+          <Button variant="outline" className="shad-primary-btn" asChild>
+            <Link href={`/patients/${userId}/new-appointment`}>
+              Back to Appointment
+            </Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // Fetch doctor from DB instead of static constants
   const doctor = await getDoctorByName(appointment.primaryPhysician);
 

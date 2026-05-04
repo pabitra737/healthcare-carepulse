@@ -324,9 +324,13 @@ export const AppointmentForm = ({
 
       // CREATE APPOINTMENT
       if (type === "create") {
+        if (!patientId) {
+          throw new Error("patientId is required to create an appointment.");
+        }
+
         const appointmentData = {
           userId,
-          patient: patientId,
+          patientId,
           primaryPhysician: values.primaryPhysician,
           schedule: new Date(values.schedule),
           reason: values.reason || "",
@@ -358,6 +362,7 @@ export const AppointmentForm = ({
           userId,
           appointmentId: appointment.$id,
           appointment: {
+            patient: appointment?.patient,
             primaryPhysician: values.primaryPhysician,
             schedule: new Date(values.schedule),
             status,

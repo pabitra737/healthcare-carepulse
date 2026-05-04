@@ -41,7 +41,8 @@ declare interface RegisterUserParams extends CreateUserParams {
 declare type CreateAppointmentParams = {
   cancellationReason: string;
   userId: string;
-  patient: string;
+  patientId: string;
+  patient?: string;
   primaryPhysician: string;
   reason: string;
   schedule: Date;
@@ -56,3 +57,5 @@ declare type UpdateAppointmentParams = {
   appointment: Appointment;
   type: string;
 };
+
+declare module "*.css";
