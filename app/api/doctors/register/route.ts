@@ -1,8 +1,12 @@
-import * as sdk from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 import { NextRequest, NextResponse } from "next/server";
 import { createDoctor, getDoctorByEmail } from "@/lib/actions/doctor.actions";
-import { storage } from "@/lib/appwrite.config";
+import {
+  BUCKET_ID,
+  ENDPOINT,
+  PROJECT_ID,
+  storage,
+} from "@/lib/appwrite.config";
 import { ID } from "node-appwrite";
 
 export async function POST(req: NextRequest) {
@@ -35,73 +39,16 @@ export async function POST(req: NextRequest) {
     if (imageFile && imageFile.size > 0) {
       try {
         const arrayBuffer = await imageFile.arrayBuffer();
-        const buffer = Buffer.from(arrayBuffer);
+        const buffer = new Uint8Array(arrayBuffer);
+        const inputFile = InputFile.fromBuffer(buffer, imageFile.name);
 
-        // Check which InputFile method is available
-        let inputFile;
+        const uploadedFile = await storage.createFile(
+          BUCKET_ID!,
+          ID.unique(),
+          inputFile
+        );
 
-        if (InputFile.fromBuffer) {
-          // newer versions
-          inputFile = InputFile.fromBuffer(buffer, imageFile.name);
-        } else if (InputFile.fromBlob) {
-          // some versions use fromBlob
-          const blob = new Blob([buffer], { type: imageFile.type });
-          inputFile = InputFile.fromBlob(blob, imageFile.name);
-        } else if (InputFile.fromPath) {
-          // older versions use fromPath
-          const { writeFile, unlink } = await import("fs/promises");
-          const { join } = await import("path");
-          const { tmpdir } = await import("os");
-          const tempPath = join(tmpdir(), imageFile.name);
-          await writeFile(tempPath, buffer);
-          inputFile = sdk.InputFile.fromPath(tempPath, imageFile.name);
-
-          const uploadedFile = await storage.createFile(
-            process.env.NEXT_PUBLIC_BUCKET_ID!,
-            ID.unique(),
-            inputFile
-          );
-          await unlink(tempPath);
-
-          imageUrl =
-            process.env.NEXT_PUBLIC_ENDPOINT +
-            "/storage/buckets/" +
-            process.env.NEXT_PUBLIC_BUCKET_ID +
-            "/files/" +
-            uploadedFile.$id +
-            "/view?project=" +
-            process.env.PROJECT_ID;
-
-          console.log("Uploaded via fromPath:", imageUrl);
-
-          const doctor = await createDoctor({
-            name,
-            email,
-            password,
-            specialty,
-            image: imageUrl,
-          });
-          return NextResponse.json({ doctorId: doctor.$id, name: doctor.name });
-        }
-
-        if (inputFile) {
-          const uploadedFile = await storage.createFile(
-            process.env.NEXT_PUBLIC_BUCKET_ID!,
-            ID.unique(),
-            inputFile
-          );
-
-          imageUrl =
-            process.env.NEXT_PUBLIC_ENDPOINT +
-            "/storage/buckets/" +
-            process.env.NEXT_PUBLIC_BUCKET_ID +
-            "/files/" +
-            uploadedFile.$id +
-            "/view?project=" +
-            process.env.PROJECT_ID;
-
-          console.log("Uploaded via fromPath:", imageUrl);
-        }
+        imageUrl = `${ENDPOINT}/storage/buckets/${BUCKET_ID}/files/${uploadedFile.$id}/view?project=${PROJECT_ID}`;
       } catch (uploadError) {
         console.error("❌ Upload failed:", uploadError);
       }

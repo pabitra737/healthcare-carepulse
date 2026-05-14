@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidateTag, unstable_cache } from "next/cache";
 import { ID, Query } from "node-appwrite";
 import { InputFile } from "node-appwrite/file";
 
@@ -15,6 +16,9 @@ import {
 } from "../appwrite.config";
 import { parseStringify } from "../utils";
 
+const USER_CACHE_TAG = "appwrite-users";
+const PATIENT_CACHE_TAG = "appwrite-patients";
+
 // CREATE APPWRITE USER
 export const createUser = async (user: CreateUserParams) => {
   try {
@@ -27,6 +31,7 @@ export const createUser = async (user: CreateUserParams) => {
       user.name
     );
 
+    revalidateTag(USER_CACHE_TAG);
     return parseStringify(newuser);
   } catch (error: any) {
     // Check existing user
@@ -48,18 +53,25 @@ export const createUser = async (user: CreateUserParams) => {
 };
 
 // GET USER
-export const getUser = async (userId: string) => {
-  try {
-    const user = await users.get(userId);
+export const getUser = unstable_cache(
+  async (userId: string) => {
+    try {
+      const user = await users.get(userId);
 
-    return parseStringify(user);
-  } catch (error) {
-    console.error(
-      "An error occurred while retrieving the user details:",
-      error
-    );
+      return parseStringify(user);
+    } catch (error) {
+      console.error(
+        "An error occurred while retrieving the user details:",
+        error
+      );
+    }
+  },
+  ["get-user"],
+  {
+    revalidate: 60,
+    tags: [USER_CACHE_TAG],
   }
-};
+);
 
 // REGISTER PATIENT
 export const registerPatient = async ({
@@ -95,6 +107,7 @@ export const registerPatient = async ({
       }
     );
 
+    revalidateTag(PATIENT_CACHE_TAG);
     return parseStringify(newPatient);
   } catch (error) {
     console.error("An error occurred while creating a new patient:", error);
@@ -102,24 +115,31 @@ export const registerPatient = async ({
 };
 
 // GET PATIENT
-export const getPatient = async (userId: string) => {
-  try {
-    if (!userId) {
-      console.warn("getPatient called with empty userId");
-      return null;
+export const getPatient = unstable_cache(
+  async (userId: string) => {
+    try {
+      if (!userId) {
+        console.warn("getPatient called with empty userId");
+        return null;
+      }
+
+      const patients = await databases.listDocuments(
+        DATABASE_ID!,
+        PATIENT_COLLECTION_ID!,
+        [Query.equal("userId", userId)]
+      );
+
+      return parseStringify(patients.documents[0]);
+    } catch (error) {
+      console.error(
+        "An error occurred while retrieving the patient details:",
+        error
+      );
     }
-
-    const patients = await databases.listDocuments(
-      DATABASE_ID!,
-      PATIENT_COLLECTION_ID!,
-      [Query.equal("userId", userId)]
-    );
-
-    return parseStringify(patients.documents[0]);
-  } catch (error) {
-    console.error(
-      "An error occurred while retrieving the patient details:",
-      error
-    );
+  },
+  ["get-patient"],
+  {
+    revalidate: 60,
+    tags: [PATIENT_CACHE_TAG],
   }
-};
+);

@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { ID, Query } from "node-appwrite";
 
 import { Appointment } from "@/types/appwrite.types";
@@ -13,6 +13,9 @@ import {
 } from "../appwrite.config";
 import { formatDateTime, parseStringify } from "../utils";
 import { getPatient } from "./patient.actions";
+
+const APPOINTMENT_CACHE_TAG = "appwrite-appointments";
+const PATIENT_CACHE_TAG = "appwrite-patients";
 
 const normalizeRelationshipValue = (value: unknown): string => {
   if (Array.isArray(value)) return normalizeRelationshipValue(value[0]);
@@ -68,6 +71,7 @@ export const createAppointment = async (
       payload
     );
 
+    revalidateTag(APPOINTMENT_CACHE_TAG);
     revalidatePath("/admin");
     return JSON.parse(JSON.stringify(newAppointment));
   } catch (error) {
@@ -76,47 +80,57 @@ export const createAppointment = async (
 };
 
 //  GET RECENT APPOINTMENTS
-export const getRecentAppointmentList = async () => {
-  try {
-    const appointments = await databases.listDocuments(
-      DATABASE_ID!,
-      APPOINTMENT_COLLECTION_ID!,
-      [Query.orderDesc("$createdAt")]
-    );
+export const getRecentAppointmentList = unstable_cache(
+  async () => {
+    try {
+      const appointments = await databases.listDocuments(
+        DATABASE_ID!,
+        APPOINTMENT_COLLECTION_ID!,
+        [Query.orderDesc("$createdAt")]
+      );
 
-    // Populate patient data
-    const populatedDocuments = await Promise.all(
-      appointments.documents.map(async (appointment: any) => {
-        try {
-          const patient = await getPatient(appointment.userId);
+      const uniqueUserIds: string[] = [];
+      for (const appointment of appointments.documents as any[]) {
+        const userId = appointment.userId;
+        if (userId && !uniqueUserIds.includes(userId)) {
+          uniqueUserIds.push(userId);
+        }
+      }
+
+      const patientEntries = await Promise.all(
+        uniqueUserIds.map(async (userId) => {
+          const patient = await getPatient(userId);
+          return [userId, patient] as const;
+        })
+      );
+
+      const patientsByUserId = new Map(patientEntries);
+
+      // Populate patient data
+      const populatedDocuments = appointments.documents.map(
+        (appointment: any) => {
+          const patient = appointment.userId
+            ? patientsByUserId.get(appointment.userId)
+            : null;
 
           return {
             ...appointment,
             // Normalize the patient relationship field so it's never an array
             patient: patient ?? appointment.patient ?? null,
           };
-        } catch (error) {
-          console.error(
-            `Failed to fetch patient data for appointment ${appointment.$id}:`,
-            error
-          );
-          return {
-            ...appointment,
-            patient: null,
-          };
         }
-      })
-    );
+      );
 
-    // Count stats
-    const initialCounts = {
-      scheduledCount: 0,
-      pendingCount: 0,
-      cancelledCount: 0,
-    };
+      // Count stats
+      const initialCounts = {
+        scheduledCount: 0,
+        pendingCount: 0,
+        cancelledCount: 0,
+      };
 
-    const counts = (appointments.documents as unknown as Appointment[]).reduce(
-      (acc, appointment) => {
+      const counts = (
+        appointments.documents as unknown as Appointment[]
+      ).reduce((acc, appointment) => {
         switch (appointment.status) {
           case "scheduled":
             acc.scheduledCount++;
@@ -129,24 +143,28 @@ export const getRecentAppointmentList = async () => {
             break;
         }
         return acc;
-      },
-      initialCounts
-    );
+      }, initialCounts);
 
-    const data = {
-      totalCount: appointments.total,
-      ...counts,
-      documents: populatedDocuments,
-    };
+      const data = {
+        totalCount: appointments.total,
+        ...counts,
+        documents: populatedDocuments,
+      };
 
-    return JSON.parse(JSON.stringify(data));
-  } catch (error) {
-    console.error(
-      "An error occurred while retrieving the recent appointments:",
-      error
-    );
+      return JSON.parse(JSON.stringify(data));
+    } catch (error) {
+      console.error(
+        "An error occurred while retrieving the recent appointments:",
+        error
+      );
+    }
+  },
+  ["recent-appointments"],
+  {
+    revalidate: 30,
+    tags: [APPOINTMENT_CACHE_TAG, PATIENT_CACHE_TAG],
   }
-};
+);
 
 //  SEND SMS NOTIFICATION
 export const sendSMSNotification = async (userId: string, content: string) => {
@@ -202,6 +220,7 @@ export const updateAppointment = async ({
 
     await sendSMSNotification(userId, smsMessage);
 
+    revalidateTag(APPOINTMENT_CACHE_TAG);
     revalidatePath("/admin");
     return parseStringify(updatedAppointment);
   } catch (error) {

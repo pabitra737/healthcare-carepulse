@@ -1,4 +1,3 @@
-export const revalidate = 0; // Disable caching for this page
 import { getDoctors } from "@/lib/actions/doctor.actions";
 import Link from "next/link";
 import Image from "next/image";
@@ -15,6 +14,7 @@ export default async function AdminDoctorsPage() {
           width={1000}
           alt="logo"
           className="h-10 w-fit"
+          priority
         />
         <div className="flex items-center gap-4">
           <Link
@@ -49,6 +49,7 @@ export default async function AdminDoctorsPage() {
                 width={60}
                 height={60}
                 className="rounded-full size-14 object-cover"
+                sizes="60px"
               />
               <div>
                 <p className="text-white font-medium">Dr. {doctor.name}</p>

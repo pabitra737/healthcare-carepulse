@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { StatCard } from "@/components/StatCard";
+import AdminLogoutButton from "@/components/admin/AdminLogoutButton";
 import { columns } from "@/components/table/columns";
 import { DataTable } from "@/components/table/DataTable";
 import { getRecentAppointmentList } from "@/lib/actions/appointment.actions";
@@ -45,6 +46,7 @@ const AdminPage = async () => {
             />
             Manage Doctors
           </Link>
+          <AdminLogoutButton />
         </div>
 
         <p className="text-16-semibold">Admin Dashboard</p>

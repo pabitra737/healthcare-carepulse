@@ -38,6 +38,7 @@ const Register = async ({ params: { userId } }: SearchParamProps) => {
         width={1000}
         alt="patient"
         className="side-img max-w-[390px]"
+        sizes="(max-width: 768px) 100vw, 390px"
       />
     </div>
   );

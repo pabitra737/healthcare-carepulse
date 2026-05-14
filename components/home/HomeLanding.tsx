@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import type { CSSProperties } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -10,14 +11,18 @@ import { Button } from "@/components/ui/button";
 const HomeLanding = () => {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
-  const [position, setPosition] = useState({ x: 50, y: 50 });
   const [activeRoute, setActiveRoute] = useState<string | null>(null);
   const [isMounted, setIsMounted] = useState(false);
   const [shouldLoadVideo, setShouldLoadVideo] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
   const [isVideoLoading, setIsVideoLoading] = useState(false);
+  const spotlightRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    void router.prefetch("/patients/login");
+    void router.prefetch("/doctors/login");
+    void router.prefetch("/?admin=true");
+
     const frame = requestAnimationFrame(() => setIsMounted(true));
     const scheduleVideoLoad = () => {
       const idleCallback = window.requestIdleCallback?.(
@@ -47,14 +52,7 @@ const HomeLanding = () => {
       cancelAnimationFrame(frame);
       cleanupVideo();
     };
-  }, []);
-
-  const spotlight = useMemo(
-    () => ({
-      background: `radial-gradient(560px circle at ${position.x}% ${position.y}%, rgba(121, 181, 236, 0.2), transparent 56%)`,
-    }),
-    [position.x, position.y]
-  );
+  }, [router]);
 
   const handleNavigation = (path: string) => {
     setActiveRoute(path);
@@ -70,7 +68,9 @@ const HomeLanding = () => {
         const rect = event.currentTarget.getBoundingClientRect();
         const x = ((event.clientX - rect.left) / rect.width) * 100;
         const y = ((event.clientY - rect.top) / rect.height) * 100;
-        setPosition({ x, y });
+
+        spotlightRef.current?.style.setProperty("--spotlight-x", `${x}%`);
+        spotlightRef.current?.style.setProperty("--spotlight-y", `${y}%`);
       }}
       className="relative flex min-h-screen items-center justify-center overflow-hidden px-6 py-10 sm:px-10"
     >
@@ -108,7 +108,16 @@ const HomeLanding = () => {
         </video>
       )}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(13,15,16,0.72)_0%,rgba(13,15,16,0.84)_100%)]" />
-      <div style={spotlight} className="pointer-events-none absolute inset-0" />
+      <div
+        ref={spotlightRef}
+        style={
+          {
+            background:
+              "radial-gradient(560px circle at var(--spotlight-x, 50%) var(--spotlight-y, 50%), rgba(121, 181, 236, 0.2), transparent 56%)",
+          } as CSSProperties
+        }
+        className="pointer-events-none absolute inset-0"
+      />
 
       <div className="pointer-events-none absolute inset-0 opacity-25">
         <div className="absolute left-[8%] top-[18%] size-60 rounded-full bg-green-500/20 blur-[80px] floating-orb" />

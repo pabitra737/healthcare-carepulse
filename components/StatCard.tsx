@@ -24,6 +24,7 @@ export const StatCard = ({ count = 0, label, icon, type }: StatCardProps) => {
           width={32}
           alt="appointments"
           className="size-8 w-fit"
+          sizes="32px"
         />
         <h2 className="text-32-bold text-white">{count}</h2>
       </div>

@@ -54,6 +54,7 @@ const Appointment = async ({ params: { userId } }: SearchParamProps) => {
         width={1500}
         alt="appointment"
         className="side-img max-w-[390px] bg-bottom"
+        sizes="(max-width: 768px) 100vw, 390px"
       />
     </div>
   );
